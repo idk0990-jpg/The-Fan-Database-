@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "PersonProfile": {
+      "title": "PersonProfile",
+      "description": "Encyclopedia profile entry for a person in The Fan Database",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "profession": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "photos": {
+          "type": "array",
+          "description": "Up to 10 photo references (fs-img:id or asset path)"
+        },
+        "photoShape": {
+          "type": "string",
+          "enum": [
+            "cinematic",
+            "landscape",
+            "classic",
+            "square",
+            "portrait",
+            "tall_poster",
+            "full_story",
+            "original"
+          ]
+        },
+        "photoShapes": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["alive", "deceased"]
+        },
+        "birthDate": {
+          "type": "object"
+        },
+        "birthPlace": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "deathDate": {
+          "type": "object"
+        },
+        "deathPlace": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "overview": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "familyMembers": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "familyRelations": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "profession",
+        "photos",
+        "status",
+        "overview",
+        "familyMembers",
+        "createdAt",
+        "updatedAt",
+        "isPublic",
+        "serverUpdatedAt"
+      ]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Public news article in The Fan Database Discover feed",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "coverImageCaption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "extraImages": {
+          "type": "array"
+        },
+        "extraImageCaptions": {
+          "type": "array"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "publishedDateISO": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "publishedDateLabel": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "coverImage",
+        "extraImages",
+        "category",
+        "body",
+        "createdAt",
+        "isPublic",
+        "serverCreatedAt"
+      ]
+    },
+    "ImageAsset": {
+      "title": "ImageAsset",
+      "description": "Compressed image stored separately to respect 1MB Firestore document limits",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 900000
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "dataUrl", "isPublic", "serverCreatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Shared categories and seed state for The Fan Database",
+      "type": "object",
+      "properties": {
+        "categories": {
+          "type": "array"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["categories", "seeded", "isPublic", "serverUpdatedAt"]
+    },
+    "DeletedItem": {
+      "title": "DeletedItem",
+      "description": "Admin-only trash record for restoring recently deleted profiles or articles",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["profile", "news"]
+        },
+        "deletedAt": {
+          "type": "number"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": ["id", "type", "deletedAt", "data"]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/PersonProfile" },
+      "description": "Public person profiles readable worldwide and editable by admins"
+    },
+    "/news/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Public news articles readable worldwide, creatable by visitors/admins, and editable/deletable by admins"
+    },
+    "/images/{imageId}": {
+      "schema": { "$ref": "#/entities/ImageAsset" },
+      "description": "Public compressed image assets referenced by profiles and news articles"
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global application configuration including news categories and cloud seed marker"
+    },
+    "/trash/{trashId}": {
+      "schema": { "$ref": "#/entities/DeletedItem" },
+      "description": "Admin-only recently deleted items for recovery"
+    }
+  }
+}

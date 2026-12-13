@@ -1,0 +1,8 @@
+{
+  "name": "The Fan Database",
+  "description": "A Material You and Google Search-inspired encyclopedia and news hub for fandom universes with permanent local storage, Knowledge Panels, and wiki-links.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'dvorakmatej98@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPhotoShape(shape) {
+      return shape is string && shape in [
+        'cinematic',
+        'landscape',
+        'classic',
+        'square',
+        'portrait',
+        'tall_poster',
+        'full_story',
+        'original'
+      ];
+    }
+
+    function isValidFlexibleDate(d) {
+      return d is map
+        && d.keys().hasAll(['precision', 'year'])
+        && d.keys().hasOnly(['precision', 'year', 'month', 'day'])
+        && d.precision in ['full', 'month', 'year']
+        && d.year is number
+        && (!('month' in d) || d.month is number)
+        && (!('day' in d) || d.day is number);
+    }
+
+    function isValidFamilyRelations(r) {
+      return r is map
+        && r.keys().hasOnly(['parents', 'spouses', 'children', 'siblings', 'otherRelatives'])
+        && (!('parents' in r) || (r.parents is string && r.parents.size() <= 5000))
+        && (!('spouses' in r) || (r.spouses is string && r.spouses.size() <= 5000))
+        && (!('children' in r) || (r.children is string && r.children.size() <= 5000))
+        && (!('siblings' in r) || (r.siblings is string && r.siblings.size() <= 5000))
+        && (!('otherRelatives' in r) || (r.otherRelatives is string && r.otherRelatives.size() <= 5000));
+    }
+
+    function isValidProfile(data, profileId) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'profession',
+          'photos',
+          'status',
+          'overview',
+          'familyMembers',
+          'createdAt',
+          'updatedAt',
+          'isPublic',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'profession',
+          'photos',
+          'photoShape',
+          'photoShapes',
+          'status',
+          'birthDate',
+          'birthPlace',
+          'deathDate',
+          'deathPlace',
+          'overview',
+          'familyMembers',
+          'familyRelations',
+          'createdAt',
+          'updatedAt',
+          'isPublic',
+          'serverUpdatedAt'
+        ])
+        && data.id == profileId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.profession is string && data.profession.size() <= 300
+        && data.photos is list && data.photos.size() <= 10
+        && (data.photos.size() == 0 || (data.photos[0] is string && data.photos[0].size() <= 300))
+        && (!('photoShape' in data) || isValidPhotoShape(data.photoShape))
+        && (!('photoShapes' in data) || (
+          data.photoShapes is list
+          && data.photoShapes.size() <= 10
+          && (data.photoShapes.size() == 0 || isValidPhotoShape(data.photoShapes[0]))
+        ))
+        && data.status in ['alive', 'deceased']
+        && (!('birthDate' in data) || isValidFlexibleDate(data.birthDate))
+        && (!('birthPlace' in data) || (data.birthPlace is string && data.birthPlace.size() <= 300))
+        && (!('deathDate' in data) || isValidFlexibleDate(data.deathDate))
+        && (!('deathPlace' in data) || (data.deathPlace is string && data.deathPlace.size() <= 300))
+        && data.overview is string && data.overview.size() <= 50000
+        && data.familyMembers is string && data.familyMembers.size() <= 20000
+        && (!('familyRelations' in data) || isValidFamilyRelations(data.familyRelations))
+        && data.createdAt is number
+        && data.updatedAt is number
+        && data.isPublic == true
+        && data.serverUpdatedAt == request.time;
+    }
+
+    function isValidNewsArticle(data, articleId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'coverImage',
+          'extraImages',
+          'category',
+          'body',
+          'createdAt',
+          'isPublic',
+          'serverCreatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'coverImage',
+          'coverImageCaption',
+          'extraImages',
+          'extraImageCaptions',
+          'category',
+          'body',
+          'authorName',
+          'createdAt',
+          'publishedDateISO',
+          'publishedDateLabel',
+          'isPublic',
+          'serverCreatedAt'
+        ])
+        && data.id == articleId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.coverImage is string && data.coverImage.size() <= 300
+        && (!('coverImageCaption' in data) || (data.coverImageCaption is string && data.coverImageCaption.size() <= 500))
+        && data.extraImages is list && data.extraImages.size() <= 10
+        && (data.extraImages.size() == 0 || (data.extraImages[0] is string && data.extraImages[0].size() <= 300))
+        && (!('extraImageCaptions' in data) || (
+          data.extraImageCaptions is list
+          && data.extraImageCaptions.size() <= 10
+          && (data.extraImageCaptions.size() == 0 || (data.extraImageCaptions[0] is string && data.extraImageCaptions[0].size() <= 500))
+        ))
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.body is string && data.body.size() <= 100000
+        && (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 150))
+        && data.createdAt is number
+        && (!('publishedDateISO' in data) || (data.publishedDateISO is string && data.publishedDateISO.size() <= 20))
+        && (!('publishedDateLabel' in data) || (data.publishedDateLabel is string && data.publishedDateLabel.size() <= 50))
+        && data.isPublic == true
+        && data.serverCreatedAt is timestamp;
+    }
+
+    function isValidImageAsset(data, imageId) {
+      return data.keys().hasAll(['id', 'dataUrl', 'isPublic', 'serverCreatedAt'])
+        && data.keys().hasOnly(['id', 'dataUrl', 'isPublic', 'serverCreatedAt'])
+        && data.id == imageId
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 10
+        && data.dataUrl.size() <= 900000
+        && data.dataUrl.matches('^data:image/.*')
+        && data.isPublic == true
+        && data.serverCreatedAt == request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['categories', 'seeded', 'isPublic', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['categories', 'seeded', 'isPublic', 'serverUpdatedAt'])
+        && data.categories is list
+        && data.categories.size() >= 1
+        && data.categories.size() <= 50
+        && data.categories[0] is string
+        && data.categories[0].size() >= 1
+        && data.categories[0].size() <= 100
+        && data.seeded is bool
+        && data.isPublic == true
+        && data.serverUpdatedAt == request.time;
+    }
+
+    function isValidDeletedItem(data, trashId) {
+      return data.keys().hasAll(['id', 'type', 'deletedAt', 'data'])
+        && data.keys().hasOnly(['id', 'type', 'deletedAt', 'data'])
+        && data.id == trashId
+        && data.type in ['profile', 'news']
+        && data.deletedAt is number
+        && data.data is map;
+    }
+
+    match /profiles/{profileId} {
+      allow get: if isValidId(profileId) && (resource == null || existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isAdmin() && isValidId(profileId) && isValidProfile(incoming(), profileId);
+      allow update: if isAdmin()
+        && isValidId(profileId)
+        && isValidProfile(incoming(), profileId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().isPublic == existing().isPublic
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'profession',
+          'photos',
+          'photoShape',
+          'photoShapes',
+          'status',
+          'birthDate',
+          'birthPlace',
+          'deathDate',
+          'deathPlace',
+          'overview',
+          'familyMembers',
+          'familyRelations',
+          'updatedAt',
+          'serverUpdatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(profileId);
+    }
+
+    match /news/{articleId} {
+      allow get: if isValidId(articleId) && (resource == null || existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isValidId(articleId)
+        && isValidNewsArticle(incoming(), articleId)
+        && incoming().serverCreatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(articleId)
+        && isValidNewsArticle(incoming(), articleId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().serverCreatedAt == existing().serverCreatedAt
+        && incoming().isPublic == existing().isPublic
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'coverImage',
+          'coverImageCaption',
+          'extraImages',
+          'extraImageCaptions',
+          'category',
+          'body',
+          'authorName',
+          'publishedDateISO',
+          'publishedDateLabel'
+        ]);
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    match /images/{imageId} {
+      allow get: if isValidId(imageId) && (resource == null || existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isValidId(imageId) && isValidImageAsset(incoming(), imageId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(imageId);
+    }
+
+    match /config/{configId} {
+      allow get: if isValidId(configId) && (resource == null || existing().isPublic == true || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && isValidAppConfig(incoming())
+        && incoming().isPublic == existing().isPublic
+        && incoming().diff(existing()).affectedKeys().hasOnly(['categories', 'seeded', 'serverUpdatedAt']);
+      allow delete: if false;
+    }
+
+    match /trash/{trashId} {
+      allow get: if isAdmin() && isValidId(trashId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(trashId) && isValidDeletedItem(incoming(), trashId);
+      allow update: if isAdmin()
+        && isValidId(trashId)
+        && isValidDeletedItem(incoming(), trashId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'deletedAt', 'data']);
+      allow delete: if isAdmin() && isValidId(trashId);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+  }
+}
