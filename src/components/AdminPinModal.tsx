@@ -1,58 +1,26 @@
-import { Loader2, Lock, ShieldCheck, X } from 'lucide-react';
+import { Lock, ShieldCheck, X } from 'lucide-react';
 import React, { useState } from 'react';
-import { signInWithPopup, signOut } from 'firebase/auth';
-import {
-  ADMIN_EMAIL,
-  auth,
-  googleProvider,
-  isVerifiedAdminUser,
-} from '../utils/firebase';
 
 interface AdminPinModalProps {
   onClose: () => void;
   onSuccess: () => void;
 }
 
+const ADMIN_PIN = '4321';
+
 export const AdminPinModal: React.FC<AdminPinModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const [isSigningIn, setIsSigningIn] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState(false);
 
-  const handleGoogleSignIn = async () => {
-    setErrorMsg(null);
-    setIsSigningIn(true);
-    try {
-      googleProvider.setCustomParameters({ prompt: 'select_account' });
-      const result = await signInWithPopup(auth, googleProvider);
-      if (isVerifiedAdminUser(result.user)) {
-        onSuccess();
-      } else {
-        const signedInEmail = result.user.email || 'this account';
-        await signOut(auth);
-        setErrorMsg(
-          `Signed in as ${signedInEmail}, which is not an administrator account. Please sign in with ${ADMIN_EMAIL}.`
-        );
-      }
-    } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : '';
-      if (code === 'auth/popup-closed-by-user') {
-        setErrorMsg('Sign-in was cancelled. Please try again.');
-      } else if (code === 'auth/popup-blocked') {
-        setErrorMsg(
-          'Sign-in popup was blocked by your browser. Please allow popups and try again.'
-        );
-      } else {
-        setErrorMsg(
-          err instanceof Error ? err.message : 'Could not complete Google Sign-In.'
-        );
-      }
-    } finally {
-      setIsSigningIn(false);
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pin.trim() === ADMIN_PIN) {
+      onSuccess();
+    } else {
+      setError(true);
     }
   };
 
@@ -89,34 +57,42 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
         <div>
           <h2 className="text-xl font-bold text-[#202124]">Admin Login</h2>
           <p className="text-sm text-[#5F6368] mt-1">
-            Sign in with your administrator Google account to create, edit, or sync profiles and categories worldwide.
+            Enter the administrator PIN to create, edit, or delete profiles.
           </p>
         </div>
 
-        {errorMsg && (
-          <div
-            role="alert"
-            className="rounded-2xl bg-[#FCE8E6] text-[#C5221F] px-4 py-3 text-xs font-medium"
-          >
-            {errorMsg}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="admin-pin-input" className="text-xs font-medium text-[#5F6368]">
+              PIN Code
+            </label>
+            <input
+              id="admin-pin-input"
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              value={pin}
+              onChange={(e) => {
+                setPin(e.target.value);
+                setError(false);
+              }}
+              className="w-full min-h-[48px] px-4 rounded-2xl bg-[#F8F9FA] border border-[#E8EAED] text-center text-xl tracking-[0.4em] font-bold text-[#202124] focus:outline-none focus:border-[#1A73E8]"
+            />
+            {error && (
+              <p className="text-xs font-medium text-[#C5221F]">
+                Incorrect PIN. Please try again.
+              </p>
+            )}
           </div>
-        )}
 
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          disabled={isSigningIn}
-          className="w-full min-h-[48px] px-5 rounded-full bg-[#1A73E8] text-white text-sm font-semibold hover:bg-[#1558D6] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-        >
-          {isSigningIn ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
+          <button
+            type="submit"
+            className="w-full min-h-[48px] rounded-full bg-[#1A73E8] text-white text-sm font-semibold hover:bg-[#1558D6] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
             <ShieldCheck className="w-4 h-4" />
-          )}
-          <span>
-            {isSigningIn ? 'Signing in...' : 'Sign in with Google'}
-          </span>
-        </button>
+            <span>Unlock Admin Mode</span>
+          </button>
+        </form>
       </div>
     </div>
   );

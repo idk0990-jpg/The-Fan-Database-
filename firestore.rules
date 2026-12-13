@@ -18,17 +18,6 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.email == 'dvorakmatej98@gmail.com' && request.auth.token.email_verified == true) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
-    }
-
     function isValidPhotoShape(shape) {
       return shape is string && shape in [
         'cinematic',
@@ -206,11 +195,10 @@ service cloud.firestore {
     }
 
     match /profiles/{profileId} {
-      allow get: if isValidId(profileId) && (resource == null || existing().isPublic == true || isAdmin());
-      allow list: if existing().isPublic == true || isAdmin();
-      allow create: if isAdmin() && isValidId(profileId) && isValidProfile(incoming(), profileId);
-      allow update: if isAdmin()
-        && isValidId(profileId)
+      allow get: if isValidId(profileId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
+      allow create: if isValidId(profileId) && isValidProfile(incoming(), profileId);
+      allow update: if isValidId(profileId)
         && isValidProfile(incoming(), profileId)
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
@@ -232,17 +220,16 @@ service cloud.firestore {
           'updatedAt',
           'serverUpdatedAt'
         ]);
-      allow delete: if isAdmin() && isValidId(profileId);
+      allow delete: if isValidId(profileId) && existing().isPublic == true;
     }
 
     match /news/{articleId} {
-      allow get: if isValidId(articleId) && (resource == null || existing().isPublic == true || isAdmin());
-      allow list: if existing().isPublic == true || isAdmin();
+      allow get: if isValidId(articleId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
       allow create: if isValidId(articleId)
         && isValidNewsArticle(incoming(), articleId)
         && incoming().serverCreatedAt == request.time;
-      allow update: if isAdmin()
-        && isValidId(articleId)
+      allow update: if isValidId(articleId)
         && isValidNewsArticle(incoming(), articleId)
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
@@ -260,23 +247,22 @@ service cloud.firestore {
           'publishedDateISO',
           'publishedDateLabel'
         ]);
-      allow delete: if isAdmin() && isValidId(articleId);
+      allow delete: if isValidId(articleId) && existing().isPublic == true;
     }
 
     match /images/{imageId} {
-      allow get: if isValidId(imageId) && (resource == null || existing().isPublic == true || isAdmin());
-      allow list: if existing().isPublic == true || isAdmin();
+      allow get: if isValidId(imageId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
       allow create: if isValidId(imageId) && isValidImageAsset(incoming(), imageId);
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(imageId);
+      allow delete: if isValidId(imageId) && existing().isPublic == true;
     }
 
     match /config/{configId} {
-      allow get: if isValidId(configId) && (resource == null || existing().isPublic == true || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
-      allow update: if isAdmin()
-        && isValidId(configId)
+      allow get: if isValidId(configId) && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
+      allow create: if isValidId(configId) && isValidAppConfig(incoming());
+      allow update: if isValidId(configId)
         && isValidAppConfig(incoming())
         && incoming().isPublic == existing().isPublic
         && incoming().diff(existing()).affectedKeys().hasOnly(['categories', 'seeded', 'serverUpdatedAt']);
@@ -284,19 +270,13 @@ service cloud.firestore {
     }
 
     match /trash/{trashId} {
-      allow get: if isAdmin() && isValidId(trashId);
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(trashId) && isValidDeletedItem(incoming(), trashId);
-      allow update: if isAdmin()
-        && isValidId(trashId)
+      allow get: if isValidId(trashId) && (resource == null || existing().type in ['profile', 'news']);
+      allow list: if existing().type in ['profile', 'news'];
+      allow create: if isValidId(trashId) && isValidDeletedItem(incoming(), trashId);
+      allow update: if isValidId(trashId)
         && isValidDeletedItem(incoming(), trashId)
         && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'deletedAt', 'data']);
-      allow delete: if isAdmin() && isValidId(trashId);
-    }
-
-    match /admins/{adminUid} {
-      allow get: if isSignedIn() && request.auth.uid == adminUid;
-      allow list, write: if false;
+      allow delete: if isValidId(trashId) && existing().type in ['profile', 'news'];
     }
   }
 }

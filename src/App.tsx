@@ -1,4 +1,3 @@
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   Cloud,
   Home,
@@ -56,12 +55,6 @@ import {
   readLocalDatabaseRaw,
   requestPermanentStorage,
 } from './utils/db';
-import {
-  ADMIN_EMAIL,
-  auth,
-  googleProvider,
-  isVerifiedAdminUser,
-} from './utils/firebase';
 import {
   formatProfileSubtitle,
   hasDuplicateProfileName,
@@ -160,10 +153,13 @@ function readInitialNavState(isAdminInitial: boolean): PersistedNavState {
 }
 
 export default function App() {
-  const [isAdmin, setIsAdmin] = useState<boolean>(() =>
-    isVerifiedAdminUser(auth.currentUser)
-  );
-  const [authReady, setAuthReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const initialNav = useMemo(
     () => readInitialNavState(isAdmin),
@@ -303,27 +299,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [drawerOpen]);
 
-  // Observe Firebase Auth state for verified Admin access
+  // Load Admin Trash whenever Admin mode is unlocked
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      const admin = isVerifiedAdminUser(user);
-      setIsAdmin(admin);
-      setAuthReady(true);
-      try {
-        localStorage.setItem(ADMIN_SESSION_KEY, String(admin));
-      } catch {
-        // Ignore storage error
-      }
-      if (admin) {
-        loadTrashFromCloud()
-          .then(setDeletedHistory)
-          .catch(() => {});
-      } else {
-        setDeletedHistory([]);
-      }
-    });
-    return unsubscribe;
-  }, []);
+    if (isAdmin) {
+      loadTrashFromCloud()
+        .then(setDeletedHistory)
+        .catch(() => {});
+    } else {
+      setDeletedHistory([]);
+    }
+  }, [isAdmin]);
 
   // Load local IndexedDB cache immediately, then subscribe to live Firestore worldwide sync
   useEffect(() => {
@@ -434,10 +419,9 @@ export default function App() {
     };
   }, []);
 
-  // Automatically sync local IndexedDB database to Firestore as soon as Admin is authenticated
+  // Automatically sync local IndexedDB database to Firestore when Admin is unlocked
   useEffect(() => {
     if (
-      !authReady ||
       !isAdmin ||
       cloudSeeded ||
       hasStartedSyncRef.current ||
@@ -475,23 +459,17 @@ export default function App() {
         setIsSyncingLocalToCloud(false);
         setSyncStatusMessage(null);
       });
-  }, [authReady, isAdmin, cloudSeeded, showToast]);
+  }, [isAdmin, cloudSeeded, showToast]);
 
   const handleOneTapSyncToCloud = async () => {
-    try {
-      if (!isAdmin) {
-        googleProvider.setCustomParameters({ prompt: 'select_account' });
-        const result = await signInWithPopup(auth, googleProvider);
-        if (!isVerifiedAdminUser(result.user)) {
-          const email = result.user.email || 'this account';
-          await signOut(auth);
-          showToast(`Please sign in with ${ADMIN_EMAIL} (signed in as ${email}).`);
-          return;
-        }
-      }
-      const dataToMigrate = localMigrationDataRef.current;
-      if (!dataToMigrate || hasStartedSyncRef.current) return;
+    if (!isAdmin) {
+      setShowAdminModal(true);
+      return;
+    }
+    const dataToMigrate = localMigrationDataRef.current;
+    if (!dataToMigrate || hasStartedSyncRef.current) return;
 
+    try {
       hasStartedSyncRef.current = true;
       setIsSyncingLocalToCloud(true);
       setSyncStatusMessage('Syncing your saved database to global cloud...');
@@ -507,7 +485,7 @@ export default function App() {
     } catch (err) {
       hasStartedSyncRef.current = false;
       showToast(
-        err instanceof Error ? err.message : 'Could not sign in to sync.'
+        err instanceof Error ? err.message : 'Could not sync data to cloud.'
       );
     } finally {
       setIsSyncingLocalToCloud(false);
@@ -531,10 +509,7 @@ export default function App() {
       : undefined;
 
   const setAdminMode = (enabled: boolean) => {
-    if (!enabled) {
-      void signOut(auth);
-      setIsAdmin(false);
-    }
+    setIsAdmin(enabled);
     try {
       localStorage.setItem(ADMIN_SESSION_KEY, String(enabled));
     } catch {
@@ -600,7 +575,7 @@ export default function App() {
       setActiveTab('profile');
       showToast(`Saved ${saved.name} globally.`);
     } catch {
-      showToast('Could not save profile to cloud. Make sure you are signed in as Admin.');
+      showToast('Could not save profile to cloud. Please try again.');
     }
   };
 

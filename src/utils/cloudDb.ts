@@ -486,7 +486,13 @@ export async function saveCategoriesToCloud(
 export async function loadTrashFromCloud(): Promise<DeletedItem[]> {
   const path = 'trash';
   try {
-    const snap = await getDocs(query(collection(db, path), limit(10)));
+    const snap = await getDocs(
+      query(
+        collection(db, path),
+        where('type', 'in', ['profile', 'news']),
+        limit(10)
+      )
+    );
     const items = snap.docs
       .map((d) => d.data() as DeletedItem)
       .filter(
@@ -510,7 +516,13 @@ async function trimCloudTrash(nextHistory: DeletedItem[]): Promise<void> {
   const keepIds = new Set(nextHistory.map((item) => item.id));
   const path = 'trash';
   try {
-    const snap = await getDocs(query(collection(db, path), limit(20)));
+    const snap = await getDocs(
+      query(
+        collection(db, path),
+        where('type', 'in', ['profile', 'news']),
+        limit(20)
+      )
+    );
     for (const d of snap.docs) {
       if (!keepIds.has(d.id)) {
         await deleteDoc(doc(db, 'trash', d.id));
@@ -694,7 +706,13 @@ export async function replaceAllCloudData(
       getDocs(
         query(collection(db, 'news'), where('isPublic', '==', true), limit(500))
       ),
-      getDocs(query(collection(db, 'trash'), limit(50))),
+      getDocs(
+        query(
+          collection(db, 'trash'),
+          where('type', 'in', ['profile', 'news']),
+          limit(50)
+        )
+      ),
     ]);
 
   const nextProfileIds = new Set(data.profiles.map((p) => sanitizeDocId(p.id)));
